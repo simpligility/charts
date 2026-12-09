@@ -61,12 +61,21 @@ A Helm chart for Trino Gateway
 * `config.dataStore.password` - string, default: `"mysecretpassword"`
 * `config.dataStore.driver` - string, default: `"org.postgresql.Driver"`
 * `config.clusterStatsConfiguration.monitorType` - string, default: `"INFO_API"`
+* `configSecret` - string, default: `""`  
+
+  Name of an existing Secret that holds the whole Trino Gateway configuration in a `config.yaml` key. When set, the chart mounts that Secret instead of creating one from `config`.
+  > [!NOTE]
+  > - The chart still reads the `http-server.http.*` and `http-server.https.*`
+  >   entries of `config.serverConfig` to set the container ports, probes and
+  >   Service, so they have to match the Secret
+  > - Pods are not restarted when the Secret changes, since the chart cannot
+  >   see its contents
 * `command` - list, default: `["java","-XX:MinRAMPercentage=80.0","-XX:MaxRAMPercentage=80.0","-jar","/usr/lib/trino-gateway/gateway-ha-jar-with-dependencies.jar","/etc/trino-gateway/config.yaml"]`  
 
   Startup command for Trino Gateway process. Add additional Java options and other modifications as desired.
 * `service` - object, default: `{"annotations":{},"ports":[{"name":"gateway","protocol":"TCP"}],"type":"ClusterIP"}`  
 
-  Service for accessing the gateway. The contents of this dictionary are used  for the [service spec](https://kubernetes.io/docs/concepts/services-networking/service/#type-nodeport). The `port` and `targetPort` of the first element of the ports list will automatically be set to the value of `config.serverConfig."http-server.http[s].port"`. If both https and http ports are defined the https port is used. In this case, an additional service for the http port must be configured manually. Additional ports, such as for JMX or a Java Agent can be configured by adding elements to the ports list. The selector is also automatically configured. All other values are passed through as is.  Example configuration for exposing both https and http:
+  Service for accessing the gateway. The contents of this dictionary are used  for the [service spec](https://kubernetes.io/docs/concepts/services-networking/service/#type-nodeport). The `port` and `targetPort` of the first element of the ports list will automatically be set to the value of `config.serverConfig."http-server.http[s].port"`. If both https and http ports are defined the https port is used. In this case, an additional service for the http port must be configured manually. In that case the Ingress and the HTTPRoute send traffic to the http port, so the chart fails to render when either is enabled and the ports list lacks the http port. Additional ports, such as for JMX or a Java Agent can be configured by adding elements to the ports list. The selector is also automatically configured. All other values are passed through as is.  Example configuration for exposing both https and http:
   ```yaml
    service:
      type: NodePort
@@ -106,6 +115,67 @@ A Helm chart for Trino Gateway
    - secretName: chart-example-tls
      hosts:
        - chart-example.local
+  ```
+* `httpRoute.enabled` - bool, default: `false`  
+
+  Set to true to create an HTTPRoute for the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/). It can be used instead of, or together with, the Ingress.
+  > [!NOTE]
+  > - Requires the Gateway API CRDs to be installed in the cluster
+  > - Requires a Gateway resource to be configured separately
+  > - Like the Ingress, the route sends traffic to the http port when both
+  >   http and https are enabled, which then has to be added to `service.ports`
+  >   for the chart to render
+  > - When only https is enabled, the route sends traffic to the https port.
+  >   The Gateway API controller then needs a
+  >   [BackendTLSPolicy](https://gateway-api.sigs.k8s.io/guides/user-guides/tls/)
+  >   for the service, or its own equivalent, to connect to it over TLS
+* `httpRoute.annotations` - object, default: `{}`  
+
+  Annotations to add to the HTTPRoute resource.
+  Example:
+  ```yaml
+   gateway.networking.k8s.io/example: "value"
+  ```
+* `httpRoute.parentRefs` - list, default: `[]`  
+
+  References to the Gateway resources that this HTTPRoute should attach to. At least one is required when the HTTPRoute is enabled.
+  Example:
+  ```yaml
+   - name: shared-gateway
+     namespace: gateway-system
+     sectionName: https
+  ```
+* `httpRoute.hostnames` - list, default: `[]`  
+
+  Hostnames to match for routing traffic.
+  Example:
+  ```yaml
+   - trino-gateway.example.com
+  ```
+* `httpRoute.rules` - list, default: `[{"path":{"type":"PathPrefix","value":"/"}}]`  
+
+  HTTPRoute rules for routing traffic to Trino Gateway. Each rule can use either the simplified `path` format for basic routing, or the full `matches` format for advanced use cases. A rule without either matches every path. At least one rule is required when the HTTPRoute is enabled.
+  Simple path-based routing example:
+  ```yaml
+   - path:
+       type: PathPrefix
+       value: /
+     filters:
+       - type: RequestHeaderModifier
+         requestHeaderModifier:
+           set:
+             - name: X-Forwarded-Proto
+               value: https
+  ```
+  Advanced matching example with headers:
+  ```yaml
+   - matches:
+       - path:
+           type: PathPrefix
+           value: /v1
+         headers:
+           - name: X-Custom-Header
+             value: custom-value
   ```
 * `resources.limits.cpu` - int, default: `2`
 * `resources.limits.memory` - string, default: `"4Gi"`
@@ -166,6 +236,7 @@ A Helm chart for Trino Gateway
   By default, all pods will have the `checksum/trino-gateway-config` annotation with the
   checksum of the current configuration file. This is used to trigger a rolling update of the deployment when the
   configuration changes. This behaviour can be disabled by manually setting this annotation to a fixed constant.
+  The annotation is not added when `configSecret` is set.
   Example:
   ```yaml
    podAnnotations:
@@ -218,4 +289,4 @@ A Helm chart for Trino Gateway
   Array of extra kubernetes manifests to deploy with the release. Strings are evaluated as a template and can use template expansions and functions. All other objects are used as yaml.
 
 ----------------------------------------------
-Autogenerated from chart metadata using [helm-docs v1.14.2](https://github.com/norwoodj/helm-docs/releases/v1.14.2)
+Autogenerated from chart metadata using [helm-docs v1.15.1](https://github.com/norwoodj/helm-docs/releases/v1.15.1)

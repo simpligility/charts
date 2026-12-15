@@ -252,6 +252,23 @@ entries:
     version: 0.2.0
   trino-gateway:
   - apiVersion: v2
+    appVersion: "23"
+    created: "2026-12-15T15:44:38.117415677Z"
+    description: A Helm chart for Trino Gateway
+    digest: af4af20c11c23b15c5bbf3b715a169028b09a05c5212a2403e500a85332be542
+    home: https://trinodb.github.io/trino-gateway/
+    icon: https://trino.io/assets/images/logos/trino-gateway-small.png
+    maintainers:
+    - name: Trino community
+    name: trino-gateway
+    sources:
+    - https://github.com/trinodb/charts
+    - https://github.com/trinodb/trino-gateway
+    type: application
+    urls:
+    - https://github.com/simpligility/charts/releases/download/trino-gateway-1.23.0/trino-gateway-1.23.0.tgz
+    version: 1.23.0
+  - apiVersion: v2
     appVersion: "22"
     created: "2026-10-20T20:10:35.977714556Z"
     description: A Helm chart for Trino Gateway
@@ -336,4 +353,4 @@ entries:
     urls:
     - https://github.com/simpligility/charts/releases/download/trino-gateway-1.18.0/trino-gateway-1.18.0.tgz
     version: 1.18.0
-generated: "2026-10-20T20:10:35.977912324Z"
+generated: "2026-12-15T15:44:38.117474565Z"
